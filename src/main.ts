@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import GUI from 'lil-gui';
+import { EffectComposer, EffectPass, RenderPass, OutlineEffect } from 'postprocessing';
 import { createF1Car } from './f1Car';
 import { PARTS_BY_ID } from './partsData';
 
@@ -13,7 +14,7 @@ renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.25;
+renderer.toneMappingExposure = 1.1;
 app.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -73,6 +74,33 @@ scene.add(key);
 
 const car = createF1Car();
 scene.add(car.root);
+
+// NPR: toon-ish look via outline + quantized lighting
+{
+  // quantize lighting by reducing specular and using strong key light already set
+  for (const m of car.meshes) {
+    const mat = m.material;
+    if (mat instanceof THREE.MeshStandardMaterial) {
+      mat.roughness = Math.min(1, mat.roughness + 0.15);
+      mat.metalness = Math.max(0, mat.metalness - 0.1);
+    }
+  }
+}
+
+// Postprocessing composer for outlines
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+
+const outlineEffect = new OutlineEffect(scene, camera, {
+  edgeStrength: 4.0,
+  pulseSpeed: 0.0,
+  visibleEdgeColor: 0x0b0f1a,
+  hiddenEdgeColor: 0x0b0f1a
+});
+
+const effectPass = new EffectPass(camera, outlineEffect);
+effectPass.renderToScreen = true;
+composer.addPass(effectPass);
 
 // Selection
 const raycaster = new THREE.Raycaster();
@@ -194,7 +222,7 @@ function tick(now: number) {
 
   applyExplode(state.explode);
   controls.update();
-  renderer.render(scene, camera);
+  composer.render();
   requestAnimationFrame(tick);
 }
 requestAnimationFrame(tick);
@@ -203,4 +231,5 @@ window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  composer.setSize(window.innerWidth, window.innerHeight);
 });

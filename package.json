@@ -9,8 +9,9 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "three": "^0.160.0",
-    "lil-gui": "^0.19.2"
+    "lil-gui": "^0.19.2",
+    "postprocessing": "^6.38.2",
+    "three": "^0.160.0"
   },
   "devDependencies": {
     "typescript": "^5.3.3",
